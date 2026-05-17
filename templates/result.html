@@ -1,0 +1,282 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Analysis Results — AI Content Detector</title>
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link
+    href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap"
+    rel="stylesheet">
+
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.0/font/bootstrap-icons.css" rel="stylesheet">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+
+  <link rel="stylesheet" href="/static/css/style.css">
+  <link rel="stylesheet" href="/static/css/result.css">
+</head>
+
+<body>
+
+  <div class="bg-mesh"></div>
+  <div class="floating-orb orb-1"></div>
+  <div class="floating-orb orb-2"></div>
+
+  <!-- Navbar -->
+  <nav class="navbar navbar-expand-lg navbar-dark glass-nav">
+    <div class="container">
+      <a class="navbar-brand brand-logo" href="/">
+        <span class="brand-icon"><i class="bi bi-cpu-fill"></i></span>
+        <span class="brand-text">AI<span class="brand-accent">Detect</span></span>
+      </a>
+      <div class="navbar-nav ms-auto d-flex flex-row gap-3">
+        <a class="nav-link nav-pill" href="/">
+          <i class="bi bi-arrow-left me-1"></i>New Analysis
+        </a>
+      </div>
+    </div>
+  </nav>
+
+  <div class="container result-container">
+
+    <!-- ── Verdict Banner ─────────────────────────────────────────────── -->
+    <div class="verdict-banner glass-card 
+        {% if 'AI' in result.prediction %}verdict-ai{% elif 'Mixed' in result.prediction %}verdict-mixed{% else %}verdict-human{% endif %}
+        text-center mb-4 animate-in">
+      <div class="verdict-icon">
+        {% if 'AI' in result.prediction %}
+        <i class="bi bi-robot"></i>
+        {% elif 'Mixed' in result.prediction %}
+        <i class="bi bi-question-circle"></i>
+        {% else %}
+        <i class="bi bi-person-check"></i>
+        {% endif %}
+      </div>
+      <h2 class="verdict-title">
+        {{ result.prediction }}
+      </h2>
+      <p class="verdict-subtitle">
+        Confidence: <strong>{{ result.confidence }}</strong> &nbsp;|&nbsp;
+        File: <strong>{{ filename }}</strong> ({{ file_type }}) &nbsp;|&nbsp;
+        {{ word_count }} words
+      </p>
+    </div>
+
+    <!-- ── Score Cards Row ────────────────────────────────────────────── -->
+    <div class="row g-4 mb-4">
+      <!-- AI Score -->
+      <div class="col-md-3">
+        <div class="score-card glass-card text-center animate-in" style="animation-delay:.1s">
+          <div class="score-label ai-label">AI Probability</div>
+          <div class="score-ring ai-ring" data-pct="{{ result.ai_probability }}">
+            <svg viewBox="0 0 120 120">
+              <circle class="ring-bg" cx="60" cy="60" r="50" />
+              <circle class="ring-fill ai-fill" cx="60" cy="60" r="50" stroke-dasharray="314"
+                stroke-dashoffset="{{ 314 - (314 * result.ai_probability / 100) }}" id="aiRingFill" />
+            </svg>
+            <div class="ring-text">
+              <span class="ring-pct" id="aiPct">{{ result.ai_probability }}%</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Human Score -->
+      <div class="col-md-3">
+        <div class="score-card glass-card text-center animate-in" style="animation-delay:.2s">
+          <div class="score-label human-label">Human Probability</div>
+          <div class="score-ring human-ring">
+            <svg viewBox="0 0 120 120">
+              <circle class="ring-bg" cx="60" cy="60" r="50" />
+              <circle class="ring-fill human-fill" cx="60" cy="60" r="50" stroke-dasharray="314"
+                stroke-dashoffset="{{ 314 - (314 * result.human_probability / 100) }}" id="humanRingFill" />
+            </svg>
+            <div class="ring-text">
+              <span class="ring-pct" id="humanPct">{{ result.human_probability }}%</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Confidence -->
+      <div class="col-md-3">
+        <div class="score-card glass-card text-center animate-in" style="animation-delay:.3s">
+          <div class="score-label">Confidence Level</div>
+          <div class="conf-badge conf-{{ result.confidence | lower | replace(' ', '-') }}">
+            {{ result.confidence }}
+          </div>
+          <div class="conf-detail mt-2">
+            <small>Based on model probability gap</small>
+          </div>
+        </div>
+      </div>
+
+      <!-- Sentence Stats -->
+      <div class="col-md-3">
+        <div class="score-card glass-card text-center animate-in" style="animation-delay:.4s">
+          <div class="score-label">Sentence Analysis</div>
+          <div class="sent-stats">
+            <div class="sent-stat ai-stat">
+              <span class="sent-num">{{ ai_sentence_count }}</span>
+              <span class="sent-desc">AI sentences</span>
+            </div>
+            <div class="sent-divider"></div>
+            <div class="sent-stat human-stat">
+              <span class="sent-num">{{ human_sentence_count }}</span>
+              <span class="sent-desc">Human sentences</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ── Charts Row ─────────────────────────────────────────────────── -->
+    <div class="row g-4 mb-4">
+
+      <!-- Pie Chart -->
+      <div class="col-md-5">
+        <div class="glass-card chart-card animate-in" style="animation-delay:.5s">
+          <h5 class="chart-title"><i class="bi bi-pie-chart me-2"></i>Distribution</h5>
+          <div class="chart-wrap">
+            <canvas id="pieChart"></canvas>
+          </div>
+        </div>
+      </div>
+
+      <!-- Progress Bars & Meter -->
+      <div class="col-md-7">
+        <div class="glass-card chart-card animate-in" style="animation-delay:.6s">
+          <h5 class="chart-title"><i class="bi bi-speedometer2 me-2"></i>Score Meter</h5>
+
+          <!-- AI bar -->
+          <div class="meter-row mb-3">
+            <div class="meter-label">
+              <span class="dot ai-dot"></span> AI Generated
+              <span class="meter-pct ms-auto">{{ result.ai_probability }}%</span>
+            </div>
+            <div class="progress-glass">
+              <div class="progress-glass-fill ai-fill-bar" style="width: 0%" data-target="{{ result.ai_probability }}">
+              </div>
+            </div>
+          </div>
+
+          <!-- Human bar -->
+          <div class="meter-row mb-4">
+            <div class="meter-label">
+              <span class="dot human-dot"></span> Human Written
+              <span class="meter-pct ms-auto">{{ result.human_probability }}%</span>
+            </div>
+            <div class="progress-glass">
+              <div class="progress-glass-fill human-fill-bar" style="width: 0%"
+                data-target="{{ result.human_probability }}"></div>
+            </div>
+          </div>
+
+          <!-- Score gauge -->
+          <div class="gauge-wrap text-center">
+            <div class="gauge-label">AI Risk Meter</div>
+            <div class="gauge-track">
+              <div class="gauge-fill" id="gaugeFill" style="width: {{ result.ai_probability }}%"></div>
+              <div class="gauge-needle" id="gaugeNeedle" style="left: {{ result.ai_probability }}%"></div>
+            </div>
+            <div class="gauge-ticks">
+              <span>0%</span><span>25%</span><span>50%</span><span>75%</span><span>100%</span>
+            </div>
+            <div class="gauge-zones">
+              <span class="zone-human">Human</span>
+              <span class="zone-uncertain">Uncertain</span>
+              <span class="zone-ai">AI</span>
+            </div>
+          </div>
+
+          <!-- Text Stats -->
+          <div class="text-stats-row mt-4">
+            <div class="tstat">
+              <i class="bi bi-file-word"></i>
+              <span class="tstat-val">{{ word_count }}</span>
+              <span class="tstat-lbl">Words</span>
+            </div>
+            <div class="tstat">
+              <i class="bi bi-textarea-t"></i>
+              <span class="tstat-val">{{ char_count }}</span>
+              <span class="tstat-lbl">Characters</span>
+            </div>
+            <div class="tstat">
+              <i class="bi bi-list-ul"></i>
+              <span class="tstat-val">{{ features.num_sentences or '—' }}</span>
+              <span class="tstat-lbl">Sentences</span>
+            </div>
+            <div class="tstat">
+              <i class="bi bi-graph-up"></i>
+              <span class="tstat-val">{{ features.lexical_diversity or '—' }}</span>
+              <span class="tstat-lbl">Lex. Diversity</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ── Sentence-Level Highlight ───────────────────────────────────── -->
+    {% if sentence_results %}
+    <div class="glass-card mb-4 animate-in" style="animation-delay:.7s">
+      <h5 class="chart-title mb-3">
+        <i class="bi bi-text-paragraph me-2"></i>Sentence-Level Analysis
+        <span class="badge bg-dark ms-2">{{ sentence_results | length }} sentences</span>
+      </h5>
+      <div class="legend-row mb-3">
+        <span class="legend-item"><span class="leg-dot ai-leg"></span> AI-generated sentence</span>
+        <span class="legend-item ms-4"><span class="leg-dot human-leg"></span> Human-written sentence</span>
+      </div>
+      <div class="sentence-container">
+        {% for s in sentence_results %}
+        <span class="sent-span {{ s.label }}-sent" data-ai="{{ s.ai_prob }}" data-human="{{ s.human_prob }}"
+          data-conf="{{ s.confidence }}" title="AI: {{ s.ai_prob }}% | Human: {{ s.human_prob }}% | {{ s.confidence }}">
+          {{ s.sentence }}
+        </span>
+        {% endfor %}
+      </div>
+      <div class="sent-tooltip" id="sentTooltip" style="display:none"></div>
+    </div>
+    {% endif %}
+
+    <!-- ── Text Preview ───────────────────────────────────────────────── -->
+    <div class="glass-card mb-4 animate-in" style="animation-delay:.8s">
+      <h5 class="chart-title mb-3">
+        <i class="bi bi-eye me-2"></i>Text Preview
+        <button class="btn-sm-glass ms-2" id="togglePreview">Show</button>
+      </h5>
+      <div class="text-preview-box" id="textPreview" style="display:none">
+        {{ text_preview }}
+      </div>
+    </div>
+
+    <!-- ── Action Buttons ─────────────────────────────────────────────── -->
+    <div class="text-center mb-5 d-flex gap-3 justify-content-center">
+      <a href="/" class="btn-action primary-action">
+        <i class="bi bi-arrow-repeat me-2"></i>Analyse Another File
+      </a>
+      <button class="btn-action secondary-action" onclick="window.print()">
+        <i class="bi bi-printer me-2"></i>Print Report
+      </button>
+    </div>
+  </div>
+
+  <footer class="site-footer text-center">
+    <p>AI Content Detection System &nbsp;·&nbsp; Built with Flask + Scikit-learn &nbsp;·&nbsp; TF-IDF + Logistic Regression &nbsp;·&nbsp; Developed by <strong>Mahantesh Bubanale</strong></p>
+  </footer>
+
+  <!-- Pass data to JS -->
+  <script>
+    const AI_PROB = {{ result.ai_probability }};
+    const HUMAN_PROB = {{ result.human_probability }};
+    const PREDICTION = "{{ result.prediction }}";
+  </script>
+
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+  <script src="/static/js/result.js"></script>
+</body>
+
+</html>

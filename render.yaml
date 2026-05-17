@@ -1,0 +1,11 @@
+services:
+  - type: web
+    name: ai-content-detector
+    env: python
+    buildCommand: "pip install -r requirements.txt && python dataset/generate_dataset.py && python model/train_model.py"
+    startCommand: "gunicorn app:app --bind 0.0.0.0:$PORT --workers 2 --timeout 120"
+    envVars:
+      - key: FLASK_ENV
+        value: production
+      - key: SECRET_KEY
+        generateValue: true

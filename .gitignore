@@ -1,0 +1,31 @@
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+*.pyd
+.Python
+*.pyc
+
+# Virtual Environments
+venv/
+env/
+.env
+*.env
+
+# Model Training Data (large files — regenerate locally)
+dataset/dataset_hc3.csv
+dataset/dataset_hc3_preprocessed.csv
+
+# Uploads
+static/uploads/
+
+# IDE / OS
+.vscode/
+.idea/
+*.DS_Store
+Thumbs.db
+
+# Build artifacts
+*.egg-info/
+dist/
+build/

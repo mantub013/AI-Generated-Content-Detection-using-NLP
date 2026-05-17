@@ -1,0 +1,223 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AI Content Detector</title>
+
+  <!-- Google Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link
+    href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap"
+    rel="stylesheet">
+
+  <!-- Bootstrap -->
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+  <!-- Bootstrap Icons -->
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.0/font/bootstrap-icons.css" rel="stylesheet">
+
+  <link rel="stylesheet" href="/static/css/style.css">
+</head>
+
+<body>
+
+  <!-- ── Animated background ─────────────────────────────────────────── -->
+  <div class="bg-mesh"></div>
+  <div class="floating-orb orb-1"></div>
+  <div class="floating-orb orb-2"></div>
+  <div class="floating-orb orb-3"></div>
+
+  <!-- ── Navbar ──────────────────────────────────────────────────────── -->
+  <nav class="navbar navbar-expand-lg navbar-dark glass-nav">
+    <div class="container">
+      <a class="navbar-brand brand-logo" href="/">
+        <span class="brand-icon"><i class="bi bi-cpu-fill"></i></span>
+        <span class="brand-text">AI<span class="brand-accent">Detect</span></span>
+      </a>
+      <div class="navbar-nav ms-auto d-flex flex-row gap-3">
+        <a class="nav-link nav-pill active" href="/">
+          <i class="bi bi-house me-1"></i>Home
+        </a>
+        <a class="nav-link nav-pill" href="/api/metrics" target="_blank">
+          <i class="bi bi-bar-chart me-1"></i>Metrics
+        </a>
+        <a class="nav-link nav-pill" href="/api/status" target="_blank">
+          <i class="bi bi-activity me-1"></i>Status
+        </a>
+      </div>
+    </div>
+  </nav>
+
+  <!-- ── Hero ────────────────────────────────────────────────────────── -->
+  <section class="hero-section">
+    <div class="container text-center">
+      <div class="hero-badge">
+        <span class="badge-dot {% if model_ready %}online{% else %}offline{% endif %}"></span>
+        <span>Model {% if model_ready %}Ready{% else %}Offline — run train_model.py{% endif %}</span>
+      </div>
+      <h1 class="hero-title">
+        Detect <span class="gradient-text">AI-Generated</span><br>Content Instantly
+      </h1>
+      <p class="hero-subtitle">
+        Upload a PDF, DOCX, or TXT file and get a precise probability score<br>
+        powered by TF-IDF + Logistic Regression machine learning.
+      </p>
+
+      <!-- ── Stats row ─────────────────────────────────────────────── -->
+      <div class="stats-row">
+        <div class="stat-chip"><i class="bi bi-shield-check"></i> 85%+ Accuracy</div>
+        <div class="stat-chip"><i class="bi bi-lightning-charge"></i> Instant Analysis</div>
+        <div class="stat-chip"><i class="bi bi-file-earmark-text"></i> PDF · DOCX · TXT</div>
+        <div class="stat-chip"><i class="bi bi-graph-up"></i> Sentence-Level Score</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ── Main Upload Card ────────────────────────────────────────────── -->
+  <section class="upload-section">
+    <div class="container">
+
+      {% if error %}
+      <div class="alert-glass alert-danger-glass d-flex align-items-center mb-4" role="alert">
+        <i class="bi bi-exclamation-triangle-fill me-3 fs-5"></i>
+        <div>{{ error }}</div>
+      </div>
+      {% endif %}
+
+      {% if not model_ready %}
+      <div class="alert-glass alert-warning-glass d-flex align-items-center mb-4" role="alert">
+        <i class="bi bi-info-circle-fill me-3 fs-5"></i>
+        <div>
+          <strong>Model not trained.</strong> Run the following commands first:<br>
+          <code>python dataset/generate_dataset.py</code><br>
+          <code>python model/train_model.py</code>
+        </div>
+      </div>
+      {% endif %}
+
+      <div class="upload-card glass-card">
+        <form id="uploadForm" action="/upload" method="POST" enctype="multipart/form-data">
+
+          <!-- Drop zone -->
+          <div class="drop-zone" id="dropZone">
+            <div class="drop-icon-wrapper">
+              <div class="drop-icon-ring"></div>
+              <i class="bi bi-cloud-arrow-up drop-icon" id="dropIcon"></i>
+            </div>
+            <h3 class="drop-title">Drop your file here</h3>
+            <p class="drop-subtitle">or <span class="browse-link" id="browseBtn">browse files</span></p>
+            <input type="file" id="fileInput" name="file" accept=".pdf,.docx,.txt" hidden>
+            <div class="format-badges">
+              <span class="fmt-badge pdf">PDF</span>
+              <span class="fmt-badge docx">DOCX</span>
+              <span class="fmt-badge txt">TXT</span>
+            </div>
+            <p class="size-note">Maximum file size: 16 MB</p>
+          </div>
+
+          <!-- File preview row -->
+          <div class="file-preview" id="filePreview" style="display:none">
+            <div class="file-info-row">
+              <div class="file-icon-wrap" id="fileIconWrap">
+                <i class="bi bi-file-earmark" id="fileTypeIcon"></i>
+              </div>
+              <div class="file-details">
+                <div class="file-name" id="fileName"></div>
+                <div class="file-size" id="fileSize"></div>
+              </div>
+              <button type="button" class="btn-clear" id="clearFile">
+                <i class="bi bi-x-circle-fill"></i>
+              </button>
+            </div>
+            <!-- Progress bar -->
+            <div class="upload-progress" id="uploadProgress" style="display:none">
+              <div class="progress-bar-glass">
+                <div class="progress-fill" id="progressFill"></div>
+              </div>
+              <span class="progress-label" id="progressLabel">Uploading…</span>
+            </div>
+          </div>
+
+          <!-- Analyse button -->
+          <div class="text-center mt-4">
+            <button type="submit" class="btn-analyse" id="analyseBtn" disabled>
+              <span class="btn-content">
+                <i class="bi bi-search me-2"></i>Analyse Content
+              </span>
+              <span class="btn-loader" style="display:none">
+                <span class="spinner-ring"></span> Analysing…
+              </span>
+            </button>
+          </div>
+        </form>
+      </div>
+
+      <!-- ── How It Works ────────────────────────────────────────────── -->
+      <div class="how-section mt-5">
+        <h2 class="section-title text-center mb-4">How It Works</h2>
+        <div class="row g-4">
+          <div class="col-md-3">
+            <div class="step-card glass-card text-center">
+              <div class="step-num">01</div>
+              <div class="step-icon"><i class="bi bi-upload"></i></div>
+              <h5>Upload File</h5>
+              <p>Drag & drop or browse your PDF, DOCX, or TXT document.</p>
+            </div>
+          </div>
+          <div class="col-md-3">
+            <div class="step-card glass-card text-center">
+              <div class="step-num">02</div>
+              <div class="step-icon"><i class="bi bi-text-paragraph"></i></div>
+              <h5>Text Extraction</h5>
+              <p>Text is extracted and cleaned using our preprocessing pipeline.</p>
+            </div>
+          </div>
+          <div class="col-md-3">
+            <div class="step-card glass-card text-center">
+              <div class="step-num">03</div>
+              <div class="step-icon"><i class="bi bi-cpu"></i></div>
+              <h5>ML Analysis</h5>
+              <p>TF-IDF vectorisation and Logistic Regression predict the source.</p>
+            </div>
+          </div>
+          <div class="col-md-3">
+            <div class="step-card glass-card text-center">
+              <div class="step-num">04</div>
+              <div class="step-icon"><i class="bi bi-pie-chart"></i></div>
+              <h5>Results Dashboard</h5>
+              <p>View AI score, confidence, charts, and sentence-level highlights.</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ── Loading overlay ─────────────────────────────────────────────── -->
+  <div class="loading-overlay" id="loadingOverlay" style="display:none">
+    <div class="loading-box glass-card text-center">
+      <div class="dna-loader">
+        <span></span><span></span><span></span><span></span><span></span>
+      </div>
+      <h4 class="mt-4">Analysing your document…</h4>
+      <p class="text-muted">Running ML pipeline — this takes a few seconds</p>
+      <div class="loading-steps" id="loadingSteps">
+        <div class="lstep active" id="lstep1"><i class="bi bi-check-circle-fill"></i> Extracting text</div>
+        <div class="lstep" id="lstep2"><i class="bi bi-circle"></i> Preprocessing</div>
+        <div class="lstep" id="lstep3"><i class="bi bi-circle"></i> Vectorising</div>
+        <div class="lstep" id="lstep4"><i class="bi bi-circle"></i> Predicting</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── Footer ──────────────────────────────────────────────────────── -->
+  <footer class="site-footer text-center">
+    <p>AI Content Detection System &nbsp;·&nbsp; Built with Flask + Scikit-learn &nbsp;·&nbsp; TF-IDF + Logistic Regression &nbsp;·&nbsp; Developed by <strong>Mahantesh Bubanale</strong></p>
+  </footer>
+
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+  <script src="/static/js/upload.js"></script>
+</body>
+
+</html>
